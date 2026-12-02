@@ -1,4 +1,4 @@
-function [dat,info] = Crunch_Katie_Agency_Assessment_Fixed_Pert(data_dir,save_dir)
+function [dat,info] = Processing_Crunch_Agency_Assessment_Fixed_Pert(data_dir,save_dir)
 % crunch the data from raw data generated from Kinarm
 %%%%%%%%%%%%%%%%%%%% input %%%%%%%%%%%%%%%%%%%%
 %%% data_dir: directory for raw data
@@ -15,6 +15,7 @@ Count=0;
 d=dir([data_dir,'\*.zip']);
 list_SubjectID={};
 list_time={};
+list_name={};
 
 for k=1:length(d)
     if d(k).isdir==0
@@ -27,7 +28,7 @@ for k=1:length(d)
 end
 UnqieSubjects=unique(list_SubjectID);
 C={'S_'};
-ModifiedSubjects=strcat(save_dir,C,UnqieSubjects);
+ModifiedSubjects=strcat(save_dir,'/',C,UnqieSubjects);
 break_trials=[];
 trial_number = 1;
 
@@ -38,9 +39,10 @@ ub_peak_vel = 0.6;
 lb_peak_vel = 0.15;
 
 for k=1:length(list_name)
-    % Loda zip data
-    cd(info.base_dir)
-    data=zip_load([d(k).name]);
+    % Load zip data
+    data = zip_load(fullfile(data_dir, list_name{k}));
+%     cd(info.base_dir)
+%     data=zip_load([d(k).name]);
     % Add hand velocity, acceleration and commanded forces to the data structure
     data = KINARM_add_torques(KINARM_add_hand_kinematics(data));
     % Filter the data

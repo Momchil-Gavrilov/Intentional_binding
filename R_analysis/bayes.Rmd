@@ -1,0 +1,83 @@
+---
+title: "bayes"
+author: "Chilly"
+date: "2026-07-03"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r bayes}
+library(BayesFactor)
+
+
+bias_control <- c(79.4872, 109.4741, -53.6271, -56.1824, -37.8401, 30.4797, 94.6311, 67.7328, -110.102, -79.5860, -92.3021, 3.4225, -10.9063, -139.2496, 61.3035, -172.0231, -195.8094, -2.5935, -32.3303)
+
+bias_experimental <- c(22.0293, -67.5925, -108.7204, 2.5132, -28.7190, -86.6542, -37.0232, -53.8367, -147.2858, 17.1307, -25.7381, -18.4965, -63.2544, -20.6601,  20.0106, -17.7449, 7.2234, -0.7555, 7.4008)
+
+JND_control <- c(305.6420, 331.3784, 288.0169, 368.9445, 301.4355, 322.2050, 284.0290, 377.2427, 302.4511, 419.3153, 377.1225, 184.8290, 427.3840, 369.3146,  484.0119, 291.8960, 465.2749, 259.8354, 223.2038)
+
+JND_experimental <- c(177.4035, 75.0109, 123.0609, 121.9952, 163.4942, 93.7469, 108.1205, 129.7387, 137.4783, 202.8103, 176.0739, 115.5010, 139.8108, 221.3461, 106.5155, 116.2666, 134.6945, 151.1505, 175.9685)
+
+
+length(bias_control)
+length(bias_experimental)
+length(JND_control)
+length(JND_experimental)
+
+## ---- The three standard Cauchy prior widths -------------------------------
+priors <- c("medium", "wide", "ultrawide")   # r = 0.707, 1, 1.414
+
+## ---- Reusable runner: point-null BF across the three prior widths ----------
+# Returns a tidy matrix: one row per prior, columns BF10 and BF01.
+bf_sensitivity <- function(x, y, label) {
+  out <- sapply(priors, function(rs) {
+    bf10 <- extractBF(ttestBF(x = x, y = y, rscale = rs))$bf
+    c(BF10 = bf10, BF01 = 1 / bf10)
+  })
+  res <- round(t(out), 3)
+  cat(sprintf("\n=== %s ===\n", label))
+  print(res)
+  invisible(res)
+}
+
+ 
+## ===========================================================================
+## TEST 1 - BIAS : Bayesian independent-samples t-test
+## ===========================================================================
+bias_res <- bf_sensitivity(bias_control, bias_experimental, "BIAS")
+ 
+ 
+## ===========================================================================
+## TEST 2 - JND : rank-transformed Bayesian t-test (nonparametric analog)
+## ===========================================================================
+# Rank the two groups JOINTLY (exactly as Mann-Whitney does), then run the
+# same t-test on the ranks across all three priors.
+pooled <- c(JND_control, JND_experimental)
+grp    <- rep(c("control", "experimental"),
+              c(length(JND_control), length(JND_experimental)))
+ranks  <- rank(pooled)
+ 
+slope_res <- bf_sensitivity(ranks[grp == "control"],
+                            ranks[grp == "experimental"], "SLOPE (ranks)")
+ 
+ 
+## ---- Reading the output ---------------------------------------------------
+# BF10 > 3   : moderate evidence the groups DIFFER
+# BF01 > 3   : moderate evidence the groups are practically EQUIVALENT
+# both 1-3   : weak / inconclusive
+# (> 10 = strong evidence.)
+#
+# Result is "robust" if the conclusion stays in the SAME category across
+# all three prior rows. If it flips (e.g. BF01 > 3 under medium but < 3 under
+# ultrawide), the finding is prior-dependent and should be reported as such.
+# With n = 19 per group, genuinely inconclusive BFs (near 1) are a legitimate
+# and common outcome.
+#
+# To report the range compactly, e.g. for bias:
+#   sprintf("BF01 ranged %.2f-%.2f across medium-ultrawide priors",
+#           min(bias_res[, "BF01"]), max(bias_res[, "BF01"]))
+ 
+```
